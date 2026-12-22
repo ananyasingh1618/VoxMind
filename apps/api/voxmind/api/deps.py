@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 from fastapi import Depends, Header
 from jose import ExpiredSignatureError, JWTError
@@ -13,25 +14,27 @@ from voxmind.core.security import decode_access_token
 from voxmind.db.session import get_db
 from voxmind.models.user import User
 from voxmind.repositories.user_repository import UserRepository
-from voxmind.services.emotion.acoustic_features import LibrosaAcousticFeatureExtractor
-from voxmind.services.emotion.wav2vec_provider import HuggingFaceWav2Vec2Provider
-from voxmind.services.incongruence.analyzer import DeterministicIncongruenceAnalyzer
-from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
-from voxmind.services.llm.factory import build_llm_provider
-from voxmind.services.llm.interfaces import LlmProvider
-from voxmind.services.nlp.analyzer import RealNlpAnalyzer
-from voxmind.services.nlp.ner_provider import HuggingFaceNerProvider
-from voxmind.services.nlp.sentiment_provider import HuggingFaceSentimentProvider
-from voxmind.services.guardrails.interfaces import ModerationProvider
-from voxmind.services.guardrails.moderation_provider import build_moderation_provider
-from voxmind.services.retrieval.reranker import CrossEncoderReranker
-from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
-from voxmind.services.speech.whisper_provider import FasterWhisperProvider
-from voxmind.services.storage.factory import build_storage_backend
-from voxmind.services.storage.interfaces import StorageBackend
-from voxmind.services.tts.factory import build_tts_provider
-from voxmind.services.tts.interfaces import TextToSpeechProvider
-from voxmind.workers.task_runner import TaskRunner, build_task_runner
+
+if TYPE_CHECKING:  # heavy ML/cloud imports stay lazy so a lite deploy can skip them
+    from voxmind.services.emotion.acoustic_features import LibrosaAcousticFeatureExtractor
+    from voxmind.services.emotion.wav2vec_provider import HuggingFaceWav2Vec2Provider
+    from voxmind.services.incongruence.analyzer import DeterministicIncongruenceAnalyzer
+    from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
+    from voxmind.services.llm.factory import build_llm_provider
+    from voxmind.services.llm.interfaces import LlmProvider
+    from voxmind.services.nlp.analyzer import RealNlpAnalyzer
+    from voxmind.services.nlp.ner_provider import HuggingFaceNerProvider
+    from voxmind.services.nlp.sentiment_provider import HuggingFaceSentimentProvider
+    from voxmind.services.guardrails.interfaces import ModerationProvider
+    from voxmind.services.guardrails.moderation_provider import build_moderation_provider
+    from voxmind.services.retrieval.reranker import CrossEncoderReranker
+    from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
+    from voxmind.services.speech.whisper_provider import FasterWhisperProvider
+    from voxmind.services.storage.factory import build_storage_backend
+    from voxmind.services.storage.interfaces import StorageBackend
+    from voxmind.services.tts.factory import build_tts_provider
+    from voxmind.services.tts.interfaces import TextToSpeechProvider
+    from voxmind.workers.task_runner import TaskRunner, build_task_runner
 
 
 async def get_current_user(
@@ -72,6 +75,8 @@ async def get_current_user(
 
 @lru_cache
 def get_storage_backend() -> StorageBackend:
+    from voxmind.services.storage.factory import build_storage_backend
+
     return build_storage_backend(get_settings())
 
 
@@ -84,6 +89,8 @@ def get_task_runner(
     crossed into a worker process), so a fresh instance is built per
     request. `InProcessTaskRunner` doesn't need a session at all; it simply
     ignores these arguments."""
+    from voxmind.workers.task_runner import build_task_runner
+
     if settings.TASK_RUNNER == "celery":
         return build_task_runner(settings.TASK_RUNNER, session=session, settings=settings)
     return build_task_runner(settings.TASK_RUNNER)
@@ -91,64 +98,90 @@ def get_task_runner(
 
 @lru_cache
 def get_whisper_provider() -> FasterWhisperProvider:
+    from voxmind.services.speech.whisper_provider import FasterWhisperProvider
+
     return FasterWhisperProvider(get_settings())
 
 
 @lru_cache
 def get_diarization_provider() -> PyannoteDiarizationProvider:
+    from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
+
     return PyannoteDiarizationProvider(get_settings())
 
 
 @lru_cache
 def get_acoustic_feature_extractor() -> LibrosaAcousticFeatureExtractor:
+    from voxmind.services.emotion.acoustic_features import LibrosaAcousticFeatureExtractor
+
     return LibrosaAcousticFeatureExtractor()
 
 
 @lru_cache
 def get_wav2vec2_provider() -> HuggingFaceWav2Vec2Provider:
+    from voxmind.services.emotion.wav2vec_provider import HuggingFaceWav2Vec2Provider
+
     return HuggingFaceWav2Vec2Provider(get_settings())
 
 
 @lru_cache
 def get_sentiment_provider() -> HuggingFaceSentimentProvider:
+    from voxmind.services.nlp.sentiment_provider import HuggingFaceSentimentProvider
+
     return HuggingFaceSentimentProvider(get_settings())
 
 
 @lru_cache
 def get_ner_provider() -> HuggingFaceNerProvider:
+    from voxmind.services.nlp.ner_provider import HuggingFaceNerProvider
+
     return HuggingFaceNerProvider(get_settings())
 
 
 @lru_cache
 def get_nlp_analyzer() -> RealNlpAnalyzer:
+    from voxmind.services.nlp.analyzer import RealNlpAnalyzer
+
     return RealNlpAnalyzer(get_sentiment_provider(), get_ner_provider())
 
 
 @lru_cache
 def get_incongruence_analyzer() -> DeterministicIncongruenceAnalyzer:
+    from voxmind.services.incongruence.analyzer import DeterministicIncongruenceAnalyzer
+
     return DeterministicIncongruenceAnalyzer()
 
 
 @lru_cache
 def get_embedding_provider() -> HuggingFaceEmbeddingProvider:
+    from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
+
     return HuggingFaceEmbeddingProvider(get_settings())
 
 
 @lru_cache
 def get_reranker() -> CrossEncoderReranker:
+    from voxmind.services.retrieval.reranker import CrossEncoderReranker
+
     return CrossEncoderReranker(get_settings())
 
 
 @lru_cache
 def get_llm_provider() -> LlmProvider | None:
+    from voxmind.services.llm.factory import build_llm_provider
+
     return build_llm_provider(get_settings())
 
 
 @lru_cache
 def get_tts_provider() -> TextToSpeechProvider | None:
+    from voxmind.services.tts.factory import build_tts_provider
+
     return build_tts_provider(get_settings())
 
 
 @lru_cache
 def get_moderation_provider() -> ModerationProvider:
+    from voxmind.services.guardrails.moderation_provider import build_moderation_provider
+
     return build_moderation_provider(get_settings())
