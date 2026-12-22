@@ -10,9 +10,13 @@ from pydantic import BaseModel
 
 from voxmind.core.config import Settings
 from voxmind.services.knowledge.chunking import chunk_text
-from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
 from voxmind.services.knowledge.parsers import parse_document
 from voxmind.services.storage.interfaces import StorageBackend
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
 
 
 class DocumentIngestionInput(BaseModel):

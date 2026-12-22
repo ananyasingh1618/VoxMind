@@ -1,4 +1,10 @@
-"""Lite entrypoint for serverless hosting (Vercel).
+"""Serverless entrypoint (Vercel).
+
+With CLOUD_MODE=true (the default on Vercel, see apps/api/index.py) every
+router is served and the heavy local models are replaced by Groq and Gemini
+APIs. Without it, only the model-free routers are served (lite mode).
+
+Lite mode:
 
 Serves only the routers that need no ML models: auth, users, conversations,
 analytics, insights, models, memory, evaluation and health. The audio, voice,
@@ -115,6 +121,13 @@ def create_lite_app() -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
     register_exception_handlers(app)
+
+    if settings.CLOUD_MODE:
+        # Every feature, backed by hosted APIs instead of local models.
+        from voxmind.api.v1.router import api_router
+
+        app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+        return app
 
     limit = Depends(rate_limit_by_user("default", "RATE_LIMIT_DEFAULT_PER_WINDOW"))
     router = APIRouter()

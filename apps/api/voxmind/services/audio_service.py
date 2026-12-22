@@ -37,7 +37,6 @@ from voxmind.repositories.message_repository import MessageRepository
 from voxmind.repositories.transcript_repository import TranscriptRepository
 from voxmind.services.conversation_service import ConversationService
 from voxmind.services.speech.audio_validation import safe_filename, validate_audio_upload
-from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
 from voxmind.services.speech.interfaces import (
     AlignedTurn,
     DiarizationResult,
@@ -58,9 +57,14 @@ from voxmind.services.speech.stages import (
     TranscriptionOutput,
     WhisperTranscriptionStage,
 )
-from voxmind.services.speech.whisper_provider import FasterWhisperProvider
 from voxmind.services.storage.interfaces import StorageBackend
 from voxmind.workers.task_runner import JobStatus, PipelineStage, TaskRunner, wait_for_completion
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
+    from voxmind.services.speech.whisper_provider import FasterWhisperProvider
 
 # `dispatch()`'s parameter and `get_result()`'s return are typed as the
 # generic `BaseModel` in the approved TaskRunner Protocol (workers/

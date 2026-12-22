@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import io
 
-import soundfile as sf
-
 from voxmind.core.exceptions import InvalidAudioError
 
 
 def slice_wav_segment(wav_bytes: bytes, *, start_ms: int, end_ms: int) -> tuple[bytes, int]:
     """Returns (segment_wav_bytes, sample_rate)."""
+    import soundfile as sf
+
     with sf.SoundFile(io.BytesIO(wav_bytes)) as f:
         sample_rate = f.samplerate
         total_frames = len(f)

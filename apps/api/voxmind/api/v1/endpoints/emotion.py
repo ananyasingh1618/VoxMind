@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import uuid
 
 from fastapi import APIRouter, Depends
@@ -16,8 +18,6 @@ from voxmind.core.rate_limit import rate_limit_by_user
 from voxmind.db.session import get_db
 from voxmind.models.user import User
 from voxmind.schemas.emotion import EmotionPredictionOut, EmotionProcessingJobOut
-from voxmind.services.emotion.acoustic_features import LibrosaAcousticFeatureExtractor
-from voxmind.services.emotion.wav2vec_provider import HuggingFaceWav2Vec2Provider
 from voxmind.services.emotion_service import EmotionService
 from voxmind.services.storage.interfaces import StorageBackend
 from voxmind.workers.task_runner import TaskRunner
@@ -29,8 +29,8 @@ def get_emotion_service(
     session: AsyncSession = Depends(get_db),
     storage: StorageBackend = Depends(get_storage_backend),
     task_runner: TaskRunner = Depends(get_task_runner),
-    acoustic_extractor: LibrosaAcousticFeatureExtractor = Depends(get_acoustic_feature_extractor),
-    embedding_provider: HuggingFaceWav2Vec2Provider = Depends(get_wav2vec2_provider),
+    acoustic_extractor: Any = Depends(get_acoustic_feature_extractor),
+    embedding_provider: Any = Depends(get_wav2vec2_provider),
 ) -> EmotionService:
     return EmotionService(
         session,

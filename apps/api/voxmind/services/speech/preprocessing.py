@@ -19,7 +19,6 @@ from __future__ import annotations
 import asyncio
 import io
 
-import soundfile as sf
 import structlog
 
 from voxmind.core.config import Settings
@@ -79,6 +78,19 @@ async def preprocess_audio(raw_bytes: bytes, *, settings: Settings) -> tuple[Pre
     bounds; raises AudioProcessingError for environment/deployment failures
     (e.g. ffmpeg missing) that aren't the caller's fault.
     """
+    if settings.CLOUD_MODE:
+        # Serverless has no ffmpeg. Hosted Whisper decodes webm/ogg/mp3/m4a/wav
+        # itself, so the upload is kept as-is; its real duration comes back
+        # with the transcript.
+        return (
+            PreprocessedAudio(
+                storage_key="", duration_seconds=0.0, sample_rate=16000, channels=1, format="original"
+            ),
+            raw_bytes,
+        )
+
+    import soundfile as sf
+
     wav_bytes = await _run_ffmpeg(raw_bytes)
 
     try:

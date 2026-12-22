@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import uuid
 
 from fastapi import APIRouter, Depends, File, UploadFile, status
@@ -24,8 +26,6 @@ from voxmind.schemas.audio import (
     TranscriptOut,
 )
 from voxmind.services.audio_service import AudioService
-from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
-from voxmind.services.speech.whisper_provider import FasterWhisperProvider
 from voxmind.services.storage.interfaces import StorageBackend
 from voxmind.workers.task_runner import TaskRunner
 
@@ -37,8 +37,8 @@ def get_audio_service(
     settings: Settings = Depends(get_settings),
     storage: StorageBackend = Depends(get_storage_backend),
     task_runner: TaskRunner = Depends(get_task_runner),
-    whisper_provider: FasterWhisperProvider = Depends(get_whisper_provider),
-    diarization_provider: PyannoteDiarizationProvider = Depends(get_diarization_provider),
+    whisper_provider: Any = Depends(get_whisper_provider),
+    diarization_provider: Any = Depends(get_diarization_provider),
 ) -> AudioService:
     return AudioService(
         session,

@@ -20,7 +20,6 @@ from voxmind.models.knowledge_document import KnowledgeDocument
 from voxmind.repositories.knowledge_chunk_repository import KnowledgeChunkRepository
 from voxmind.repositories.knowledge_document_repository import KnowledgeDocumentRepository
 from voxmind.services.conversation_service import ConversationService
-from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
 from voxmind.services.knowledge.parsers import SUPPORTED_CONTENT_TYPES
 from voxmind.services.knowledge.stages import (
     ChunkEmbeddingInput,
@@ -32,6 +31,11 @@ from voxmind.services.knowledge.stages import (
 )
 from voxmind.services.storage.interfaces import StorageBackend
 from voxmind.workers.task_runner import JobStatus, PipelineStage, TaskRunner, wait_for_completion
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
 
 logger = structlog.get_logger(__name__)
 

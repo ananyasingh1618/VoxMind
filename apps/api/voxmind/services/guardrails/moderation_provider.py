@@ -13,7 +13,6 @@ import asyncio
 import re
 
 import structlog
-from openai import OpenAI
 
 from voxmind.core.config import Settings
 from voxmind.services.guardrails.interfaces import ModerationProvider, SafetyScanResult
@@ -44,6 +43,8 @@ class OpenAiModerationProvider:
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
+        from openai import OpenAI
+
         self._client = OpenAI(api_key=settings.OPENAI_API_KEY)
         self._fallback = KeywordSafetyScanner()
 

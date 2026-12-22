@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from voxmind.services.retrieval.reranker import CrossEncoderReranker
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from voxmind.services.retrieval.reranker import CrossEncoderReranker
+
 
 
 class RerankInput(BaseModel):

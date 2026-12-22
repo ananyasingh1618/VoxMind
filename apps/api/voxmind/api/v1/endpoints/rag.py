@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import uuid
 
 from fastapi import APIRouter, Depends
@@ -23,13 +25,11 @@ from voxmind.schemas.message import MessageOut
 from voxmind.schemas.rag import AskRequest, AskResponse, GenerationOut, GuardrailInfoOut, RetrievedChunkOut
 from voxmind.services.guardrail_service import GuardrailService
 from voxmind.services.guardrails.interfaces import ModerationProvider
-from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
 from voxmind.services.llm.interfaces import LlmProvider
 from voxmind.services.memory_service import MemoryService
 from voxmind.services.nlp.analyzer import RealNlpAnalyzer
 from voxmind.services.nlp_service import NlpService
 from voxmind.services.rag_service import RagService
-from voxmind.services.retrieval.reranker import CrossEncoderReranker
 from voxmind.services.retrieval_service import RetrievalService
 from voxmind.workers.task_runner import TaskRunner
 
@@ -42,8 +42,8 @@ def get_rag_service(
     task_runner: TaskRunner = Depends(get_task_runner),
     llm_provider: LlmProvider | None = Depends(get_llm_provider),
     nlp_analyzer: RealNlpAnalyzer = Depends(get_nlp_analyzer),
-    embedding_provider: HuggingFaceEmbeddingProvider = Depends(get_embedding_provider),
-    reranker: CrossEncoderReranker = Depends(get_reranker),
+    embedding_provider: Any = Depends(get_embedding_provider),
+    reranker: Any = Depends(get_reranker),
     moderation_provider: ModerationProvider = Depends(get_moderation_provider),
 ) -> RagService:
     nlp_service = NlpService(session, task_runner=task_runner, analyzer=nlp_analyzer)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import uuid
 
 from fastapi import APIRouter, Depends, File, UploadFile
@@ -17,7 +19,6 @@ from voxmind.core.rate_limit import rate_limit_by_user
 from voxmind.db.session import get_db
 from voxmind.models.user import User
 from voxmind.schemas.knowledge import KnowledgeDocumentOut
-from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
 from voxmind.services.knowledge_service import KnowledgeService
 from voxmind.services.storage.interfaces import StorageBackend
 from voxmind.workers.task_runner import TaskRunner
@@ -32,7 +33,7 @@ def get_knowledge_service(
     settings: Settings = Depends(get_settings),
     storage: StorageBackend = Depends(get_storage_backend),
     task_runner: TaskRunner = Depends(get_task_runner),
-    embedding_provider: HuggingFaceEmbeddingProvider = Depends(get_embedding_provider),
+    embedding_provider: Any = Depends(get_embedding_provider),
 ) -> KnowledgeService:
     return KnowledgeService(
         session,

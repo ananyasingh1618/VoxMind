@@ -1,5 +1,7 @@
 # Lite deployment on Vercel
 
+> Set `CLOUD_MODE=false` to get only the model-free routers described here. By default Vercel now runs [cloud mode](cloud_mode.md), which serves every feature through hosted APIs.
+
 The full VoxMind backend needs several GB of ML libraries (PyTorch, Whisper,
 wav2vec2, sentence-transformers), Redis, Celery and a worker, which do not fit
 a serverless function. For a free live demo, `apps/api/voxmind/lite.py` serves

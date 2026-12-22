@@ -98,6 +98,10 @@ def get_task_runner(
 
 @lru_cache
 def get_whisper_provider() -> FasterWhisperProvider:
+    if get_settings().CLOUD_MODE:
+        from voxmind.services.cloud.providers import GroqWhisperProvider
+
+        return GroqWhisperProvider(get_settings())  # type: ignore[return-value]
     from voxmind.services.speech.whisper_provider import FasterWhisperProvider
 
     return FasterWhisperProvider(get_settings())
@@ -105,6 +109,8 @@ def get_whisper_provider() -> FasterWhisperProvider:
 
 @lru_cache
 def get_diarization_provider() -> PyannoteDiarizationProvider:
+    if get_settings().CLOUD_MODE:
+        return None  # type: ignore[return-value]  # diarization needs pyannote; reported as unavailable
     from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
 
     return PyannoteDiarizationProvider(get_settings())
@@ -112,6 +118,8 @@ def get_diarization_provider() -> PyannoteDiarizationProvider:
 
 @lru_cache
 def get_acoustic_feature_extractor() -> LibrosaAcousticFeatureExtractor:
+    if get_settings().CLOUD_MODE:
+        return None  # type: ignore[return-value]  # acoustic models are not available in cloud mode
     from voxmind.services.emotion.acoustic_features import LibrosaAcousticFeatureExtractor
 
     return LibrosaAcousticFeatureExtractor()
@@ -119,6 +127,8 @@ def get_acoustic_feature_extractor() -> LibrosaAcousticFeatureExtractor:
 
 @lru_cache
 def get_wav2vec2_provider() -> HuggingFaceWav2Vec2Provider:
+    if get_settings().CLOUD_MODE:
+        return None  # type: ignore[return-value]  # acoustic models are not available in cloud mode
     from voxmind.services.emotion.wav2vec_provider import HuggingFaceWav2Vec2Provider
 
     return HuggingFaceWav2Vec2Provider(get_settings())
@@ -140,6 +150,12 @@ def get_ner_provider() -> HuggingFaceNerProvider:
 
 @lru_cache
 def get_nlp_analyzer() -> RealNlpAnalyzer:
+    if get_settings().CLOUD_MODE:
+        from voxmind.services.cloud.providers import CloudNlpProviders
+        from voxmind.services.nlp.analyzer import RealNlpAnalyzer
+
+        shared = CloudNlpProviders(get_settings())
+        return RealNlpAnalyzer(shared, shared)  # type: ignore[arg-type]
     from voxmind.services.nlp.analyzer import RealNlpAnalyzer
 
     return RealNlpAnalyzer(get_sentiment_provider(), get_ner_provider())
@@ -154,6 +170,10 @@ def get_incongruence_analyzer() -> DeterministicIncongruenceAnalyzer:
 
 @lru_cache
 def get_embedding_provider() -> HuggingFaceEmbeddingProvider:
+    if get_settings().CLOUD_MODE:
+        from voxmind.services.cloud.providers import GeminiEmbeddingProvider
+
+        return GeminiEmbeddingProvider(get_settings())  # type: ignore[return-value]
     from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
 
     return HuggingFaceEmbeddingProvider(get_settings())
@@ -161,6 +181,8 @@ def get_embedding_provider() -> HuggingFaceEmbeddingProvider:
 
 @lru_cache
 def get_reranker() -> CrossEncoderReranker:
+    if get_settings().CLOUD_MODE:
+        return None  # type: ignore[return-value]  # reranking disabled in cloud mode
     from voxmind.services.retrieval.reranker import CrossEncoderReranker
 
     return CrossEncoderReranker(get_settings())
@@ -168,6 +190,12 @@ def get_reranker() -> CrossEncoderReranker:
 
 @lru_cache
 def get_llm_provider() -> LlmProvider | None:
+    if get_settings().CLOUD_MODE:
+        if not get_settings().GROQ_API_KEY:
+            return None
+        from voxmind.services.cloud.providers import GroqLlmProvider
+
+        return GroqLlmProvider(get_settings())
     from voxmind.services.llm.factory import build_llm_provider
 
     return build_llm_provider(get_settings())
@@ -175,6 +203,8 @@ def get_llm_provider() -> LlmProvider | None:
 
 @lru_cache
 def get_tts_provider() -> TextToSpeechProvider | None:
+    if get_settings().CLOUD_MODE:
+        return None  # the browser speaks the answer (speechSynthesis)
     from voxmind.services.tts.factory import build_tts_provider
 
     return build_tts_provider(get_settings())

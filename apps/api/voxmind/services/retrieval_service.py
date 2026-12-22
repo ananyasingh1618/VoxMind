@@ -18,13 +18,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from voxmind.core.config import Settings
 from voxmind.repositories.knowledge_chunk_repository import KnowledgeChunkRepository
 from voxmind.repositories.retrieval_result_repository import RetrievalResultRepository
-from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
 from voxmind.services.knowledge.stages import ChunkEmbeddingInput, ChunkEmbeddingOutput, ChunkEmbeddingStage
 from voxmind.services.retrieval.hybrid import FusedCandidate, reciprocal_rank_fusion
 from voxmind.services.retrieval.interfaces import RetrievedChunk
-from voxmind.services.retrieval.reranker import CrossEncoderReranker
 from voxmind.services.retrieval.stages import RerankInput, RerankOutput, RerankStage
 from voxmind.workers.task_runner import JobStatus, PipelineStage, TaskRunner, wait_for_completion
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from voxmind.services.knowledge.embedding_provider import HuggingFaceEmbeddingProvider
+    from voxmind.services.retrieval.reranker import CrossEncoderReranker
 
 
 class RetrievalService:

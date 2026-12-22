@@ -7,9 +7,13 @@ from __future__ import annotations
 
 from voxmind.services.nlp.interfaces import NlpAnnotation
 from voxmind.services.nlp.intent_classifier import classify_intent
-from voxmind.services.nlp.ner_provider import HuggingFaceNerProvider
-from voxmind.services.nlp.sentiment_provider import HuggingFaceSentimentProvider
 from voxmind.services.nlp.topic_extractor import extract_topics
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from voxmind.services.nlp.ner_provider import HuggingFaceNerProvider
+    from voxmind.services.nlp.sentiment_provider import HuggingFaceSentimentProvider
 
 
 class RealNlpAnalyzer:

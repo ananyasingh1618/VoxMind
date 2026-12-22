@@ -50,6 +50,7 @@ export function useVoiceTurn(conversationId: string) {
   const queryClient = useQueryClient();
 
   const stopPlayback = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     const audio = audioElementRef.current;
     if (audio) {
       audio.pause();
@@ -83,6 +84,15 @@ export function useVoiceTurn(conversationId: string) {
           state: done.audio_url ? "speaking" : "idle",
         }));
         queryClient.invalidateQueries({ queryKey: conversationKeys.messages(conversationId) });
+        if (!done.audio_url && done.answer && "speechSynthesis" in window) {
+          // Hosted mode has no server-side TTS: the browser speaks the answer.
+          const utterance = new SpeechSynthesisUtterance(done.answer);
+          utterance.onend = () => setUi((prev) => ({ ...prev, state: "idle" }));
+          utterance.onerror = () => setUi((prev) => ({ ...prev, state: "idle" }));
+          window.speechSynthesis.cancel();
+          setUi((prev) => ({ ...prev, state: "speaking" }));
+          window.speechSynthesis.speak(utterance);
+        }
         if (done.audio_url) {
           try {
             const objectUrl = await fetchVoiceTurnAudio(done.audio_url);
@@ -158,7 +168,10 @@ export function useVoiceTurn(conversationId: string) {
       setUi((prev) => ({ ...prev, state: "interrupted" }));
       return;
     }
-    if (audioElementRef.current && !audioElementRef.current.paused) {
+    if (
+      (audioElementRef.current && !audioElementRef.current.paused) ||
+      (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.speaking)
+    ) {
       stopPlayback();
       setUi((prev) => ({ ...prev, state: "interrupted" }));
     }

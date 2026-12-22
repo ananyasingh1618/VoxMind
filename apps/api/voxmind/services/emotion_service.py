@@ -31,7 +31,6 @@ from voxmind.repositories.emotion_processing_job_repository import EmotionProces
 from voxmind.repositories.message_repository import MessageRepository
 from voxmind.repositories.transcript_repository import TranscriptRepository
 from voxmind.services.conversation_service import ConversationService
-from voxmind.services.emotion.active_classifier import load_active_classifier
 from voxmind.services.emotion.interfaces import AcousticFeatureExtractor, Wav2Vec2EmbeddingProvider
 from voxmind.services.emotion.stages import (
     AcousticFeatureExtractionStage,
@@ -83,6 +82,8 @@ class EmotionService:
         # stays imported here (used by the type-narrowing `cast()` calls
         # below, and this is v1's only remaining reference in this file)
         # even though v2's classifier can also come back from this call.
+        from voxmind.services.emotion.active_classifier import load_active_classifier
+
         return await load_active_classifier(self._session, self._storage)
 
     async def process_message(
@@ -99,6 +100,11 @@ class EmotionService:
         log = logger.bind(
             conversation_id=str(conversation_id), message_id=str(message_id), job_id=str(job.id)
         )
+
+        from voxmind.core.config import get_settings
+
+        if get_settings().CLOUD_MODE:
+            return await self._process_message_cloud(job, message_id, log)
 
         loaded = await self._load_active_classifier()
         if loaded is None:
@@ -203,6 +209,76 @@ class EmotionService:
         )
         await self._session.commit()
         log.info("emotion_processing_job_completed", turns_processed=turns_processed)
+        return job
+
+    async def _process_message_cloud(self, job, message_id: uuid.UUID, log) -> EmotionProcessingJob:
+        """Cloud mode: no audio models are available on serverless hosting, so
+        emotion is read from the *words* of each aligned turn with the hosted
+        LLM. The model version is recorded as text-based so nothing downstream
+        mistakes it for an acoustic prediction."""
+        from sqlalchemy import select
+
+        from voxmind.core.config import get_settings
+        from voxmind.models.model_version import ModelVersion
+        from voxmind.services.cloud.providers import EMOTIONS, text_emotion
+        from voxmind.services.emotion.interfaces import EmotionPrediction as EmotionPredictionResult
+
+        settings = get_settings()
+        tag = f"cloud-text-{settings.GROQ_LLM_MODEL}"
+        version = (
+            await self._session.execute(
+                select(ModelVersion).where(
+                    ModelVersion.component == "emotion", ModelVersion.version_tag == tag
+                )
+            )
+        ).scalars().first()
+        if version is None:
+            version = ModelVersion(
+                component="emotion",
+                version_tag=tag,
+                task="text-based emotion (no acoustic model in cloud mode)",
+                base_model=settings.GROQ_LLM_MODEL,
+                label_mapping={str(i): label for i, label in enumerate(EMOTIONS)},
+                trained=True,
+                is_active=False,
+            )
+            self._session.add(version)
+            await self._session.flush()
+
+        turns = await self._transcripts.get_aligned_turns(message_id)
+        done = 0
+        last_error: str | None = None
+        for turn in turns:
+            if not turn.text.strip():
+                continue
+            try:
+                probs = await text_emotion(settings, turn.text)
+            except Exception as exc:  # noqa: BLE001
+                last_error = str(exc)
+                log.warning("emotion_turn_failed", aligned_turn_id=str(turn.id), error=last_error)
+                continue
+            label = max(probs, key=probs.get)  # type: ignore[arg-type]
+            await self._predictions.create(
+                aligned_turn_id=turn.id,
+                model_version_id=version.id,
+                result=EmotionPredictionResult(
+                    label=label, probabilities=probs, model_version_id=str(version.id), trained=True
+                ),
+            )
+            done += 1
+        await self._session.commit()
+        if done == 0 and turns:
+            await self._jobs.mark_failed(
+                job,
+                error_code="emotion_inference_failed",
+                error_message=last_error or "No turn could be analysed.",
+                stage_durations_ms={},
+            )
+        else:
+            await self._jobs.mark_completed(
+                job, model_version_id=version.id, turns_processed=done, stage_durations_ms={}
+            )
+        await self._session.commit()
         return job
 
     async def get_job(

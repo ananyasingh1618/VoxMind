@@ -280,6 +280,21 @@ class Settings(BaseSettings):
     OPENAI_TTS_VOICE: str = "alloy"
     VOICE_TURN_MAX_ANSWER_CHARS: int = 2000  # truncate before TTS - real synthesis time scales with length
 
+    # --- Cloud mode (serverless hosting, e.g. Vercel) ---
+    # When true, the local ML stack (faster-whisper, sentence-transformers,
+    # wav2vec2, ...) is replaced by hosted free-tier APIs behind the same
+    # provider interfaces: Groq (Whisper speech-to-text + chat LLM) and
+    # Google Gemini (embeddings). Files live in Postgres instead of disk/S3
+    # and jobs run inline. See docs/cloud_mode.md.
+    CLOUD_MODE: bool = False
+    GROQ_API_KEY: str | None = None
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    GROQ_LLM_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_STT_MODEL: str = "whisper-large-v3-turbo"
+    GEMINI_API_KEY: str | None = None
+    GEMINI_EMBED_MODEL: str = "gemini-embedding-001"
+    GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
+
     @model_validator(mode="after")
     def _validate_invariants(self) -> "Settings":
         if self.MOCK_LLM and self.ENV != "test":
@@ -288,6 +303,8 @@ class Settings(BaseSettings):
             raise ValueError("COOKIE_SECURE must be true outside local development.")
         if self.STORAGE_BACKEND == "s3" and not (self.S3_ACCESS_KEY and self.S3_SECRET_KEY):
             raise ValueError("S3_ACCESS_KEY and S3_SECRET_KEY are required when STORAGE_BACKEND=s3.")
+        if self.CLOUD_MODE:
+            self.RERANK_ENABLED = False  # the cross-encoder is a local model
         return self
 
 

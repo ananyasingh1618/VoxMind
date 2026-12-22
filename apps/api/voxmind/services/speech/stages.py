@@ -15,7 +15,6 @@ from pydantic import BaseModel
 
 from voxmind.core.config import Settings
 from voxmind.services.speech.alignment import align_transcript_with_speakers
-from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
 from voxmind.services.speech.interfaces import (
     AlignedTurn,
     DiarizationResult,
@@ -25,8 +24,13 @@ from voxmind.services.speech.interfaces import (
     TranscriptSegment,
 )
 from voxmind.services.speech.preprocessing import preprocess_audio
-from voxmind.services.speech.whisper_provider import FasterWhisperProvider
 from voxmind.services.storage.interfaces import StorageBackend
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from voxmind.services.speech.diarization_provider import PyannoteDiarizationProvider
+    from voxmind.services.speech.whisper_provider import FasterWhisperProvider
 
 
 class PreprocessInput(BaseModel):
