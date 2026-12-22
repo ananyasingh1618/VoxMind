@@ -54,6 +54,58 @@ async def _post(
     return last
 
 
+_PREFERRED_CHAT = [
+    "llama-3.3-70b-versatile",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "llama-3.1-8b-instant",
+]
+_PREFERRED_STT = ["whisper-large-v3-turbo", "whisper-large-v3"]
+_resolved: dict[str, str] = {}
+
+
+def _error_text(resp: httpx.Response) -> str:
+    try:
+        return str(resp.json().get("error", {}).get("message", ""))[:200]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+async def _available_groq_models(settings: Settings) -> list[str]:
+    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+        r = await client.get(
+            f"{settings.GROQ_BASE_URL}/models",
+            headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
+        )
+    if r.status_code != 200:
+        return []
+    return [m.get("id", "") for m in r.json().get("data", [])]
+
+
+async def _fallback_model(settings: Settings, kind: str, failed: str) -> str | None:
+    """When Groq says the configured model is unknown (404), pick one this key can use."""
+    try:
+        available = await _available_groq_models(settings)
+    except httpx.HTTPError:
+        return None
+    if kind == "stt":
+        pool = [m for m in _PREFERRED_STT if m in available] or [m for m in available if "whisper" in m]
+    else:
+        pool = [m for m in _PREFERRED_CHAT if m in available] or [
+            m for m in available if not any(x in m for x in ("whisper", "guard", "tts", "playai", "orpheus"))
+        ]
+    pool = [m for m in pool if m != failed]
+    if pool:
+        _resolved[kind] = pool[0]
+        logger.info("groq_model_fallback", kind=kind, failed=failed, chosen=pool[0])
+        return pool[0]
+    return None
+
+
+def _model(settings: Settings, kind: str) -> str:
+    return _resolved.get(kind) or (settings.GROQ_STT_MODEL if kind == "stt" else settings.GROQ_LLM_MODEL)
+
+
 def sniff_audio(data: bytes) -> tuple[str, str]:
     """(file extension, mime) from magic bytes; Groq wants a sensible filename."""
     head = data[:16]
@@ -84,7 +136,7 @@ class GroqWhisperProvider:
         if not self._s.GROQ_API_KEY:
             raise AudioProcessingError("Speech-to-text is not configured (GROQ_API_KEY is missing).")
         ext, mime = sniff_audio(audio_bytes)
-        data = {"model": self._s.GROQ_STT_MODEL, "response_format": "verbose_json"}
+        data = {"model": _model(self._s, "stt"), "response_format": "verbose_json"}
         if language or self._s.WHISPER_LANGUAGE:
             data["language"] = language or self._s.WHISPER_LANGUAGE  # type: ignore[assignment]
         try:
@@ -97,8 +149,18 @@ class GroqWhisperProvider:
         except httpx.HTTPError as exc:
             logger.warning("groq_stt_network_error", error_type=type(exc).__name__)
             raise AudioProcessingError("Speech-to-text service could not be reached.") from exc
+        if resp.status_code == 404:
+            alt = await _fallback_model(self._s, "stt", data["model"])
+            if alt:
+                data["model"] = alt
+                resp = await _post(
+                    f"{self._s.GROQ_BASE_URL}/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {self._s.GROQ_API_KEY}"},
+                    data=data,
+                    files={"file": (f"audio.{ext}", audio_bytes, mime)},
+                )
         if resp.status_code != 200:
-            logger.warning("groq_stt_failed", status=resp.status_code)
+            logger.warning("groq_stt_failed", status=resp.status_code, detail=_error_text(resp))
             raise AudioProcessingError(f"Speech-to-text failed (HTTP {resp.status_code}).")
         body = resp.json()
         segments = [
@@ -125,7 +187,7 @@ class GroqWhisperProvider:
             segments=segments,
             language=str(body.get("language", language or "en")),
             language_probability=None,
-            model_version=f"groq:{self._s.GROQ_STT_MODEL}",
+            model_version=f"groq:{_model(self._s, 'stt')}",
         )
 
 
@@ -141,11 +203,11 @@ class GroqLlmProvider:
 
     @property
     def model_name(self) -> str:
-        return self._s.GROQ_LLM_MODEL
+        return _model(self._s, "llm")
 
     async def generate(self, context: ConversationContext) -> LlmResponse:
         payload = {
-            "model": self._s.GROQ_LLM_MODEL,
+            "model": _model(self._s, "llm"),
             "max_tokens": self._s.LLM_MAX_OUTPUT_TOKENS,
             "messages": [
                 {"role": "system", "content": context.system_instructions or SYSTEM_INSTRUCTIONS},
@@ -172,8 +234,17 @@ class GroqLlmProvider:
         except httpx.HTTPError as exc:
             logger.warning("groq_llm_network_error", error_type=type(exc).__name__)
             raise PipelineProcessingError("LLM generation failed (network).") from exc
+        if resp.status_code == 404:
+            alt = await _fallback_model(self._s, "llm", payload["model"])
+            if alt:
+                payload["model"] = alt
+                resp = await _post(
+                    f"{self._s.GROQ_BASE_URL}/chat/completions",
+                    headers={"Authorization": f"Bearer {self._s.GROQ_API_KEY}"},
+                    json=payload,
+                )
         if resp.status_code != 200:
-            logger.warning("groq_llm_failed", status=resp.status_code)
+            logger.warning("groq_llm_failed", status=resp.status_code, detail=_error_text(resp))
             raise PipelineProcessingError(f"LLM generation failed (Groq HTTP {resp.status_code}).")
         try:
             message = resp.json()["choices"][0]["message"]
@@ -188,25 +259,35 @@ async def groq_json(settings: Settings, system: str, user: str) -> dict:
     """One small JSON-mode chat call (used for text emotion and NLP)."""
     if not settings.GROQ_API_KEY:
         raise PipelineProcessingError("LLM is not configured (GROQ_API_KEY is missing).")
+    payload = {
+        "model": _model(settings, "llm"),
+        "temperature": 0,
+        "max_tokens": 600,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }
     try:
         resp = await _post(
             f"{settings.GROQ_BASE_URL}/chat/completions",
             headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
-            json={
-                "model": settings.GROQ_LLM_MODEL,
-                "temperature": 0,
-                "max_tokens": 600,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-            },
+            json=payload,
         )
+        if resp.status_code == 404:
+            alt = await _fallback_model(settings, "llm", payload["model"])
+            if alt:
+                payload["model"] = alt
+                resp = await _post(
+                    f"{settings.GROQ_BASE_URL}/chat/completions",
+                    headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
+                    json=payload,
+                )
     except httpx.HTTPError as exc:
         raise PipelineProcessingError("LLM request failed (network).") from exc
     if resp.status_code != 200:
-        logger.warning("groq_json_failed", status=resp.status_code)
+        logger.warning("groq_json_failed", status=resp.status_code, detail=_error_text(resp))
         raise PipelineProcessingError(f"LLM request failed (Groq HTTP {resp.status_code}).")
     try:
         return json.loads(resp.json()["choices"][0]["message"]["content"])
@@ -279,7 +360,7 @@ class CloudNlpProviders:
 
     @property
     def model_id(self) -> str:
-        return f"groq:{self._s.GROQ_LLM_MODEL}"
+        return f"groq:{_model(self._s, 'llm')}"
 
     async def _run(self, text: str) -> dict:
         if self._last and self._last[0] == text:
