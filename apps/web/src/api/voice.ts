@@ -29,6 +29,11 @@ export async function streamVoiceTurn(
     signal,
   });
 
+  if (response.status === 501) {
+    throw new Error(
+      "Voice conversations need the speech models, which run in the full Docker version of VoxMind.",
+    );
+  }
   if (!response.ok || !response.body) {
     throw new Error(`Voice turn request failed with status ${response.status}`);
   }

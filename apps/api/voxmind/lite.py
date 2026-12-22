@@ -39,7 +39,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from voxmind.api.v1.endpoints import (
@@ -78,6 +78,29 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+def _unavailable_router() -> APIRouter:
+    """Placeholders so the UI shows clean empty states for ML-only panels."""
+    r = APIRouter(prefix="/conversations/{conversation_id}")
+    msg = "This feature needs the speech/ML models and runs in the full Docker version of VoxMind."
+
+    @r.get("/audio")
+    @r.get("/documents")
+    @r.get("/messages/{message_id}/emotion")
+    @r.get("/messages/{message_id}/incongruence")
+    async def _empty_list(conversation_id: str, message_id: str | None = None) -> list:
+        return []
+
+    @r.get("/messages/{message_id}/nlp")
+    async def _no_nlp(conversation_id: str, message_id: str) -> None:
+        return None
+
+    for path in ("/voice-turns", "/audio", "/documents", "/ask"):
+        async def _na(conversation_id: str) -> None:
+            raise HTTPException(status_code=501, detail=msg)
+        r.add_api_route(path, _na, methods=["POST"])
+    return r
+
+
 def create_lite_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings)
@@ -99,6 +122,7 @@ def create_lite_app() -> FastAPI:
     router.include_router(auth.router)
     for r in (users, conversations, models, memory, analytics, insights, evaluation):
         router.include_router(r.router, dependencies=[limit])
+    router.include_router(_unavailable_router(), dependencies=[limit])
     app.include_router(router, prefix=settings.API_V1_PREFIX)
     return app
 
