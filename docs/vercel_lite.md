@@ -22,3 +22,5 @@ only the routers that need no ML:
 | `CORS_ALLOWED_ORIGINS` | `["https://<your-project>.vercel.app"]` |
 
 Tables are created automatically on the first request after deploy (set `RUN_MIGRATIONS=false` to disable).
+
+`DATABASE_URL` may be given exactly as Neon/Vercel provides it (`postgres://...?sslmode=require`); the lite app converts it for the async driver.

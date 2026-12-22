@@ -9,6 +9,31 @@ out here and only run in the full Docker stack. See docs/vercel_lite.md.
 
 from __future__ import annotations
 
+import os as _os
+import re as _re
+
+
+def _normalise_database_url() -> None:
+    """Accept the URL as Vercel/Neon hands it out (postgres://...?sslmode=require)."""
+    url = (
+        _os.environ.get("DATABASE_URL")
+        or _os.environ.get("POSTGRES_URL")
+        or _os.environ.get("POSTGRES_PRISMA_URL")
+        or ""
+    )
+    if not url:
+        return
+    url = _re.sub(r"^postgres(ql)?://", "postgresql+asyncpg://", url)
+    url = url.replace("sslmode=require", "ssl=require")
+    url = _re.sub(r"[&?]channel_binding=[^&]*", "", url)
+    url = _re.sub(r"[&?]supa=[^&]*", "", url)
+    if "?" not in url and "&" in url:
+        url = url.replace("&", "?", 1)
+    _os.environ["DATABASE_URL"] = url
+
+
+_normalise_database_url()
+
 import asyncio
 import os
 from contextlib import asynccontextmanager
