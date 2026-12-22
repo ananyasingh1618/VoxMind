@@ -52,7 +52,7 @@ Installs faster-whisper and pyannote.audio (which pulls in PyTorch) as of Phase 
 cd apps/api
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev]"   # includes the ml extra
 cp .env.example .env
 # edit .env: set JWT_SECRET_KEY (openssl rand -hex 32), confirm DATABASE_URL
 ```

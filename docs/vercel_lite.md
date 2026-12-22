@@ -24,3 +24,5 @@ only the routers that need no ML:
 Tables are created automatically on the first request after deploy (set `RUN_MIGRATIONS=false` to disable).
 
 `DATABASE_URL` may be given exactly as Neon/Vercel provides it (`postgres://...?sslmode=require`); the lite app converts it for the async driver.
+
+The base `dependencies` in `apps/api/pyproject.toml` are the lite set (~150 MB). The ML libraries live in the `ml` extra (`pip install -e ".[ml]"`), which `.[dev]` includes. Vercel installs only the base set. Docker and CI install from `docker-constraints.txt` and are unaffected.
