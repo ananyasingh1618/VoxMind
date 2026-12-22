@@ -21,5 +21,4 @@ only the routers that need no ML:
 | `RATE_LIMIT_FAIL_OPEN` | `true` |
 | `CORS_ALLOWED_ORIGINS` | `["https://<your-project>.vercel.app"]` |
 
-Run migrations once from a machine that can reach the database:
-`cd apps/api && alembic upgrade head`.
+Tables are created automatically on the first request after deploy (set `RUN_MIGRATIONS=false` to disable).

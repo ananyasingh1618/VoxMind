@@ -9,6 +9,11 @@ out here and only run in the full Docker stack. See docs/vercel_lite.md.
 
 from __future__ import annotations
 
+import asyncio
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -30,10 +35,28 @@ from voxmind.core.middleware import RequestContextMiddleware
 from voxmind.core.rate_limit import rate_limit_by_user
 
 
+def _migrate() -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    root = Path(__file__).resolve().parent.parent
+    cfg = Config(str(root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(root / "alembic"))
+    command.upgrade(cfg, "head")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Serverless has no shell: create/upgrade tables on first start (idempotent).
+    if os.environ.get("RUN_MIGRATIONS", "true").lower() == "true":
+        await asyncio.to_thread(_migrate)
+    yield
+
+
 def create_lite_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings)
-    app = FastAPI(title=f"{settings.APP_NAME} (lite)", version="0.1.0")
+    app = FastAPI(title=f"{settings.APP_NAME} (lite)", version="0.1.0", lifespan=lifespan)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,
