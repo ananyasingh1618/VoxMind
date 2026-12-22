@@ -306,7 +306,10 @@ class GeminiEmbeddingProvider:
     def model_id(self) -> str:
         return f"gemini:{self._s.GEMINI_EMBED_MODEL}@{self._s.EMBEDDING_DIM}"
 
-    async def embed(self, text: str) -> list[float]:
+    async def embed_query(self, text: str) -> list[float]:
+        return await self.embed(text, task="RETRIEVAL_QUERY")
+
+    async def embed(self, text: str, task: str = "RETRIEVAL_DOCUMENT") -> list[float]:
         if not text.strip():
             raise PipelineProcessingError("Cannot embed empty text.")
         if not self._s.GEMINI_API_KEY:
@@ -320,6 +323,7 @@ class GeminiEmbeddingProvider:
                     "model": f"models/{model}",
                     "content": {"parts": [{"text": text[:8000]}]},
                     "outputDimensionality": self._s.EMBEDDING_DIM,
+                    "taskType": task,
                 },
                 retries=4,
             )

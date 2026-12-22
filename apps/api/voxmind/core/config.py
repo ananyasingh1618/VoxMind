@@ -305,6 +305,10 @@ class Settings(BaseSettings):
             raise ValueError("S3_ACCESS_KEY and S3_SECRET_KEY are required when STORAGE_BACKEND=s3.")
         if self.CLOUD_MODE:
             self.RERANK_ENABLED = False  # the cross-encoder is a local model
+            # Short chunks keep a CV's header (name, email) from being buried in a long block.
+            self.CHUNK_SIZE_CHARS = 500
+            self.CHUNK_OVERLAP_CHARS = 100
+            self.RETRIEVAL_TOP_K = 8
         return self
 
 

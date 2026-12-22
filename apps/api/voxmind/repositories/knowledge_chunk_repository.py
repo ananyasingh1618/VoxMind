@@ -90,6 +90,13 @@ class KnowledgeChunkRepository:
         rows = (await self._session.execute(stmt)).all()
         return [(chunk, float(rank_value)) for chunk, rank_value in rows]
 
+    async def first_chunks(self, session_id: uuid.UUID) -> list[KnowledgeChunk]:
+        """Chunk 0 of each document - where titles, names and contact details usually sit."""
+        stmt = select(KnowledgeChunk).where(
+            KnowledgeChunk.session_id == session_id, KnowledgeChunk.chunk_index == 0
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
     async def count_for_session(self, session_id: uuid.UUID) -> int:
         stmt = select(func.count()).select_from(KnowledgeChunk).where(
             KnowledgeChunk.session_id == session_id

@@ -56,6 +56,7 @@ class DocumentIngestionStage:
 
 class ChunkEmbeddingInput(BaseModel):
     text: str
+    is_query: bool = False  # search queries may use a different embedding mode than documents
 
 
 class ChunkEmbeddingOutput(BaseModel):
@@ -70,5 +71,9 @@ class ChunkEmbeddingStage:
         self._provider = provider
 
     async def run(self, input: ChunkEmbeddingInput) -> ChunkEmbeddingOutput:
-        embedding = await self._provider.embed(input.text)
+        embed_query = getattr(self._provider, "embed_query", None)
+        if input.is_query and embed_query is not None:
+            embedding = await embed_query(input.text)
+        else:
+            embedding = await self._provider.embed(input.text)
         return ChunkEmbeddingOutput(embedding=embedding, model_id=self._provider.model_id)

@@ -72,7 +72,7 @@ class RetrievalService:
 
         embed_handle = await self._task_runner.dispatch(
             cast(PipelineStage, ChunkEmbeddingStage(self._embedding_provider)),
-            ChunkEmbeddingInput(text=query),
+            ChunkEmbeddingInput(text=query, is_query=True),
         )
         embed_status = await wait_for_completion(self._task_runner, embed_handle.job_id)
         if embed_status.status == JobStatus.FAILED:
@@ -149,6 +149,24 @@ class RetrievalService:
             )
             for c in top_k
         ]
+
+        if settings.CLOUD_MODE:
+            # Questions like "whose resume is this" or "what is the email" are answered by the
+            # opening of a document, which topical ranking can miss: always include it.
+            for head in await self._chunks.first_chunks(conversation_id):
+                if head.id not in selected_ids:
+                    selected_ids.add(head.id)
+                    retrieved_chunks.append(
+                        RetrievedChunk(
+                            chunk_id=head.id,
+                            document_id=head.document_id,
+                            text=head.content,
+                            citation=f"{head.document_title} (chunk {head.chunk_index + 1})",
+                            vector_score=None,
+                            lexical_score=None,
+                            rerank_score=None,
+                        )
+                    )
 
         items = [_trace_item(c, rerank_scores, rank, selected_ids) for rank, c in enumerate(fused, start=1)]
         result_row = await self._results.create(
