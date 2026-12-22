@@ -13,8 +13,8 @@ import { VoiceSessionControl } from "@/components/voice/VoiceSessionControl";
 import {
   useConversation,
   useMessages,
-  useSendMessage,
-} from "@/features/conversations/hooks";
+  } from "@/features/conversations/hooks";
+import { useAsk } from "@/features/rag/hooks";
 import { cn } from "@/lib/cn";
 
 type MobileTab = "chat" | "audio" | "intelligence" | "knowledge";
@@ -40,7 +40,8 @@ export function ConversationWorkspacePage() {
     isError: isMessagesError,
     refetch: refetchMessages,
   } = useMessages(id);
-  const sendMessage = useSendMessage(id ?? "");
+  // Typing in the chat runs the full ask pipeline (saves the message, then an LLM answers).
+  const sendMessage = useAsk(id ?? "");
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>("chat");
 
